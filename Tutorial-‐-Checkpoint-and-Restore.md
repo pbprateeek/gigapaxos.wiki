@@ -92,4 +92,117 @@ bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties sto
 Consider storing the same state in a `.txt` file (i.e. writing text to a file). This time storing the state is a bit different, as we deal with files. In the application StringAppenderFileSystemStateApp ([StringAppenderFileSystemStateApp.java](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderFileSystemStateApp.java)), a different file is maintained for each server (file name is stored in `this.currentStateFilename`). Gigapaxos feeds the server name in the constructor `StringAppenderFileSystemStateApp()` as args[0], which is used to name the file. The text files containing the state are stored in the directory `current_state`. This is also configured as the property `CURRENT_STATE_DIR` in [checkpointrestore.properties](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties) and can be changed.
 The application takes the same requests as its in-memory counterpart. However, it processes them differently so that the final `text` is written to the file `currentStateFilename` instead of storing it in a variable.
 
-In this way, the wa
+In this way, the `checkpoint()` method will also read the value from the text file at that moment, and return it as a string, as shown below:
+```
+public String checkpoint(String name) {
+   Path statePath = Paths.get(currentStateFilename);
+   String checkpointStr = "";
+   try {
+       if (!Files.exists(statePath)) {
+            return "{}";
+       }
+       checkpointStr = Files.readString(statePath);
+   } 
+   catch (Exception e) {
+       e.printStackTrace();
+   }
+   System.out.println("Checkpoint created");
+   return new JSONObject(Map.of("fileName", currentStateFilename, "data", checkpointStr)).toString();
+}
+```
+The take-away here is that current data in the file system needs to be encoded into a JSON along with the filename to ensure the correct file is written upon restoration. The `JSONObject` library provides a lot of flexibility in JSONifying various kinds of data and then converting it into a String, which is the underlying requirement for checkpoint operation.
+
+In the `restore()` method, the same JSON string gets converted back into a JSONObject and the encoded data is extracted into its original form and written to the file system. Note that the file (received in the JSON) is "truncated" first and then the saved state is written to the empty file. 
+```
+    public boolean restore(String name, String state) {
+        if (state == null || state.equals(Config.getGlobalString(PaxosConfig.PC
+                .DEFAULT_NAME_INITIAL_STATE)))
+            return true;
+        try {
+            System.out.println("Restoring using the last saved checkpoint");
+            JSONObject jsonObject = new JSONObject(state);
+            currentStateFilename = jsonObject.getString("fileName");
+            Path statePath = Paths.get(currentStateFilename);
+            Files.write(statePath, jsonObject.getString("data").getBytes(), StandardOpenOption.TRUNCATE_EXISTING);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return true;
+    }
+```
+Please note that the case of an empty saved state is taken care of as well. Following are the steps to run this application successfully and observe how checkpoint and restore work:
+1. Make sure to clear the existing state using the below command:
+```
+bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties clear all
+```
+2. Comment Line 1 in `checkpointrestore.properties` and uncomment Line 2 to enable `StringAppenderFileSystemStateApp` as the application for replica servers.
+3. Run the servers and then run the client `StringAppenderAppClient` (undo the changes made in Part 1). Three files are created in the directory `current_state` namely `CheckpointAR0.txt`, `CheckpointAR1.txt` and `CheckpointAR2.txt`. Verify that all of them contain the same text.
+4. Repeat Step 3 in Part 1 i.e. restart `CheckpointAR2`. Quickly open `CheckpointAR2.txt` and the partial text can be seen, saved at checkpoint i.e. up to request #400. Upon refreshing the file, the remaining text is populated as well, matching with the other two files
+
+## Part 3: State in a Database (PostgreSQL)
+This is the most common scenario since most applications use a database to store their states. For this tutorial, PostgreSQL is being used as the application's DB, but feel free to use the database of your choice. This tutorial assumes that PostgreSQL is installed and set up in the local machine and can be readily accessed on Port 5432. In the application StringAppenderDBStateApp ([StringAppenderDBStateApp.java](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderDBStateApp.java)), each server maintains a separate table in the schema, namely `text_<replica-name>`. For example, `CheckpointAR0` uses the table `text_checkpointar0`, where replica-name is obtained from constructor args (similar to Part 2). The connection URL and credentials for PostgreSQL are available in [checkpointrestore.properties](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties) which can be modified according to the user's local machine. Once a server boots up, the table is created (if it is not present) and `this.tableName` is set to the corresponding table name (similar to Part 2 where file name was also stored as a variable). The table has four columns - `id`, `type`, `value`, `final_result`.
+
+In this application, the state is saved in the form of audit records in the table i.e. after every request is executed, the cumulative text is saved in the `final_result` column. Therefore the latest record will automatically contain the most updated text from the client.
+When a request is received, the application retrieves the latest record i.e. the one with the highest `id` (for the first request, `id` = 0) and appends the request's value to its `final_result's` value (for the first request, `final_result`=`""`). It then inserts a new record with the updated text and incremented `id`.
+
+For such an application, storing cumulative value of the state in a column helps in checkpointing, since we only need to retrieve the latest record while saving the checkpoint as it contains the updated value of final text and previous records can be skipped:
+```
+    @Override
+    public String checkpoint(String name) {
+        String insertStatement = "";
+        try {
+            ResultSet resultSet = connection.createStatement()
+                    .executeQuery(String.format("select * from %s order by id desc limit 1;", tableName));
+            while (resultSet.next()) {
+                int id = resultSet.getInt("id");
+                String type = resultSet.getString("type");
+                Optional<String> value = Optional.ofNullable(resultSet.getString("value"));
+                String currFinalText = resultSet.getString("final_result");
+                insertStatement =
+                        value.map(v -> String.format("INSERT INTO %s (id, type, value, final_result) " +
+                                        "values (%d, '%s', '%s', '%s');", tableName, id, type, v, currFinalText))
+                                .orElse(String.format("INSERT INTO %s (id, type, final_result) " +
+                                        "values (%d, '%s', '%s');", tableName, id, type, currFinalText));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        System.out.println("Checkpoint created");
+        return new JSONObject(Map.of("tableName", this.tableName, "data", insertStatement)).toString();
+    }
+``` 
+As can be seen, checkpointing in a DB-based stateful application means saving INSERT statements. Due to above-mentioned fact, in this case we only need to save one INSERT query which ensures the latest state (i.e. final text) is restored. However, this need not be the case in most applications, where we need to restore the entire table's state at the time of checkpoint. For such scenarios, `checkpoint()` will return a `JSONArray` containing a list of such INSERT statements in the correct order to ensure the entire table is restored up to the checkpoint instance upon recovery.  
+
+Restoring also happens similarly, as the `JSONObject` is deciphered from the `state` argument and the insert query is extracted. Just like we saw in the file system scenario, the table is first truncated and then the insert queries are run.
+```
+    public boolean restore(String name, String state) {
+        if (state == null || state.equals(Config.getGlobalString(PaxosConfig.PC
+                .DEFAULT_NAME_INITIAL_STATE))) {
+            return true;
+        }
+        try {
+            System.out.println("Restoring using the last saved checkpoint");
+            JSONObject jsonObject = new JSONObject(state);
+            String tableName = jsonObject.getString("tableName");
+            String insertQuery = jsonObject.getString("data");
+            this.tableName = tableName;
+            connection.createStatement().executeUpdate(String.format("TRUNCATE %s;", tableName));
+            connection.createStatement().executeUpdate(insertQuery);
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+```
+
+1. Ensure that PostgreSQL is up and running. [Here](https://reverie.cs.umass.edu/courses/645/s2024/Installation.html) is a guide to setup Postgres in your local machine.
+2. Comment Line #1 and #2 in [checkpointrestore.properties](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties), uncomment Line #3 to ensure `StringAppenderDBStateApp` is used for running the servers.
+3. Repeat Step 1 and 3 from Part 2. Once the servers are up, verify that there are three tables in postgres (using `psql` CLI), namely `text_checkpointar0`, `text_checkpointar1`, `text_checkpointar2`. You can use the following command:
+```
+select * from information_schema.tables;
+```
+4. Once the client run is successful, check the count in each table. It should be equal to the number of requests sent by the client. Also verify the latest record in each table, where the value of `final_result` should be equal to the entire cumulative text sent by the client:
+```select * from text_checkpointar0 order by id desc limit 1;```
+5. Repeat Step 3 from Part 1 i.e. restarting CheckpointAR2. Once restoring is successful, check the count in `text_checkpointar2`. It would be equal to <No of Requests> - 400 + 1. While the number of records is not the same as the other two tables, the latest record is the same for all three tables, which is crucial in such auditing tables. In other cases, where we are checkpointing the entire table state instead of the topmost record, the entire tables would be matching upon restoration. 
