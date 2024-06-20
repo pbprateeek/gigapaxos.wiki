@@ -63,4 +63,27 @@ public boolean restore(String name, String state) {
 Please note that the `restore()` method gets called once the server is up. If it doesn't have a saved checkpoint, that means it is up for the first time. In this case, the argument `state` is an empty JSON string (`"{}"`), which is handled in the `if` condition (nothing happens).
 
 To see checkpoint and restore in action, perform the following steps:
+1. Run the servers for the first time using the following command:
+```
+bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties start all
+```
+2. Once the servers are up and running, run the client (using the command given just before this section)
+3. Once the client run is successful, restart one of the servers using the following command:
+```
+bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties restart CheckpointAR2
+```
+4. Notice the log `"Restoring using the last saved checkpoint"` in the logs as it restores the saved checkpoint state.
+5. In the client `StringAppenderAppClient`, comment lines 58-62 to ensure only one read request is sent. Modify line 33 to direct the request to server `CheckpointAR2` as we are interested in seeing the state of the restarted server only. Run it again and match the response with the previous one.
+6. In order to visualise the process a bit more, we can add more logs to methods:
+> Add a print statement in `checkpoint()` to output `this.text` just before returning.
+> Add a print statement in `restore()` to see the value of the `state` argument. It should match.
+> Another print statement can be added to the `execute()` method to see current state after every request. This will show the incrementing state and how it starts from checkpoint, in a fine-grained manner
 
+A more aggressive way of seeing checkpointing and restoring in action will be to crash one of the servers while the requests are being sent. Make sure to clear the state before proceeding using the `clear all` command
+1. Modify line 33 in `StringAppenderAppClient` to direct all the requests to server `CheckpointAR0` so that killing another server won't affect the run.
+2. Run the servers and then the client using the above-given commands. Keep an eye on the request numbers lining up in the logs
+3. Once it crosses the #400 mark, stop Server 2 using the below command and wait for the client to complete requests:
+```
+bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties stop CheckpointAR2
+```
+4. Start Server 2 and notice how checkpoint saving helps the state get restored up to request #400 and then Gigapaxos runs the requests #401 to #717
