@@ -1,6 +1,6 @@
 In this tutorial, we will learn how to implement the `checkpoint` and `restore` methods in any stateful `Replicable` application. As we have seen before, checkpointing helps to restore the latest state of an application upon recovery from a failure.
 
-Since there can be many different ways to store state in such a `Replicable` application, the way we checkpoint and restore state also differs in each one. In this tutorial, we focus on how to implement these methods for the following three ways of storing state:
+Since there can be many different ways to store state in such a `Replicable` application, the way we checkpoint and restore state also differs in each one. In this tutorial, we focus on implementing these methods for the following three ways of storing state:
 1. In-memory state (similar to the `StatefulAdderApp` application we saw in Tutorial 1) 
 2. State stored in file system
 3. State stored in a database (like sqlite3, Cassandra, PostgreSQL, Redis etc.)
