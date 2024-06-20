@@ -75,9 +75,9 @@ bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties res
 4. Notice the log `"Restoring using the last saved checkpoint"` in the logs as it restores the saved checkpoint state.
 5. In the client `StringAppenderAppClient`, comment lines 58-62 to ensure only one read request is sent. Modify line 33 to direct the request to server `CheckpointAR2` as we are interested in seeing the state of the restarted server only. Run it again and match the response with the previous one.
 6. In order to visualise the process a bit more, we can add more logs to methods:
-> Add a print statement in `checkpoint()` to output `this.text` just before returning.
-> Add a print statement in `restore()` to see the value of the `state` argument. It should match.
-> Another print statement can be added to the `execute()` method to see current state after every request. This will show the incrementing state and how it starts from checkpoint, in a fine-grained manner
+   * Add a print statement in `checkpoint()` to output `this.text` just before returning.
+   * Add a print statement in `restore()` to see the value of the `state` argument. It should match.
+   * Another print statement can be added to the `execute()` method to see current state after every request. This will show the incrementing state and how it starts from checkpoint, in a fine-grained manner
 
 A more aggressive way of seeing checkpointing and restoring in action will be to crash one of the servers while the requests are being sent. Make sure to clear the state before proceeding using the `clear all` command
 1. Modify line 33 in `StringAppenderAppClient` to direct all the requests to server `CheckpointAR0` so that killing another server won't affect the run.
@@ -86,4 +86,10 @@ A more aggressive way of seeing checkpointing and restoring in action will be to
 ```
 bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties stop CheckpointAR2
 ```
-4. Start Server 2 and notice how checkpoint saving helps the state get restored up to request #400 and then Gigapaxos runs the requests #401 to #717
+4. Start Server 2 and notice how checkpoint saving helps the state get restored up to request #400 and then Gigapaxos runs requests #401 to #717
+
+## Part 2: State in File System
+Consider storing the same state in a `.txt` file (i.e. writing text to a file). This time storing the state is a bit different, as we deal with files. In the application StringAppenderFileSystemStateApp ([StringAppenderFileSystemStateApp.java](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderFileSystemStateApp.java)), a different file is maintained for each server (file name is stored in `this.currentStateFilename`). Gigapaxos feeds the server name in the constructor `StringAppenderFileSystemStateApp()` as args[0], which is used to name the file. The text files containing the state are stored in the directory `current_state`. This is also configured as the property `CURRENT_STATE_DIR` in [checkpointrestore.properties](https://github.com/pbprateeek/gigapaxos/blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties) and can be changed.
+The application takes the same requests as its in-memory counterpart. However, it processes them differently so that the final `text` is written to the file `currentStateFilename` instead of storing it in a variable.
+
+In this way, the wa
