@@ -89,7 +89,7 @@ bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties sto
 4. Start Server 2 and notice how checkpoint saving helps the state get restored up to request #400 and then Gigapaxos runs requests #401 to #717
 
 ## Part 2: State in File System
-Consider storing the same state in a `.txt` file (i.e. writing text to a file). This time storing the state is a bit different, as we deal with files. In the application `StringAppenderFileSystemStateApp` ([StringAppenderFileSystemStateApp.java](../../blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderFileSystemStateApp.java)), a different file is maintained for each server (file name is stored in `this.currentStateFilename`). Gigapaxos feeds the server name in the constructor `StringAppenderFileSystemStateApp()` as args[0], which is used to name the file. The text files containing the state are stored in the directory `current_state`. This is also configured as the property `CURRENT_STATE_DIR` in [checkpointrestore.properties](../../blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties) and can be changed.
+Consider storing the same state in a `.txt` file (i.e. writing text to a file). This time storing the state is a bit different, as we deal with files. In the application `StringAppenderFileSystemStateApp` ([StringAppenderFileSystemStateApp.java](../../blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderFileSystemStateApp.java)), a different file is maintained for each server (file name is stored in `this.currentStateFilename`). Gigapaxos feeds the server name in the constructor `StringAppenderFileSystemStateApp()` as args[0], which is used to name the file. The text files containing the state are stored in the directory `helperfiles/current_state`. This is also configured as the property `CURRENT_STATE_DIR` in [checkpointrestore.properties](../../blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties) and can be changed.
 The application takes the same requests as its in-memory counterpart. However, it processes them differently so that the final `text` is written to the file `currentStateFilename` instead of storing it in a variable.
 
 In this way, the `checkpoint()` method will also read the value from the text file at that moment, and return it as a string, as shown below:
@@ -137,7 +137,7 @@ Please note that the case of an empty saved state is taken care of as well. Foll
 bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties clear all
 ```
 2. Comment Line 1 in `checkpointrestore.properties` and uncomment Line 2 to enable `StringAppenderFileSystemStateApp` as the application for replica servers.
-3. Run the servers and then run the client `StringAppenderAppClient` (undo the changes made in Part 1). Three files are created in the directory `current_state` namely `CheckpointAR0.txt`, `CheckpointAR1.txt` and `CheckpointAR2.txt`. Verify that all of them contain the same text.
+3. Run the servers and then run the client `StringAppenderAppClient` (undo the changes made in Part 1). Three files are created in the directory `helperfiles/current_state` namely `CheckpointAR0.txt`, `CheckpointAR1.txt` and `CheckpointAR2.txt`. Verify that all of them contain the same text.
 4. Repeat Step 3 in Part 1 i.e. restart `CheckpointAR2`. Quickly open `CheckpointAR2.txt` and the partial text can be seen, saved at checkpoint i.e. up to request #400. Upon refreshing the file, the remaining text is populated as well, matching with the other two files
 
 ## Part 3: State in a Database (PostgreSQL)
@@ -225,7 +225,7 @@ public String checkpoint(String name) {
  }
 }
 ```
-The `new String(<byte_arr>, StandardCharsets.ISO_8859_1)` returns the encoded string and can be used to easily save a binary state in Gigapaxos. The `restore()` method performs a corresponding decoding to save the latest file present at the time of checkpointing in the file system, upon restoration:
+The `new String(<byte_arr>, StandardCharsets.ISO_8859_1)` returns the encoded string and can be used to easily checkpoint a binary state in Gigapaxos. The `restore()` method performs a corresponding decoding to save the latest file present at the time of checkpointing in the file system, upon restoration:
 ```
     public boolean restore(String name, String state) {
         try {
@@ -249,6 +249,6 @@ To see this in action, perform the following steps:
 ```
 bin/gpClient.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties edu.umass.cs.gigapaxos.examples.checkpointrestore.ImageSaverAppClient
 ```
-4. Notice the request numbers piling up. You can check the `saved_images` folder, containing the three files (named `image_CheckpointAR0.jpg` etc.). 
-5. Once request #399 is completed, notice the log "Checkpoint created" on the server terminal. Keep note of the final images populated in the `saved_images` folder, they all should be identical. This is the checkpoint state and since there are no more requests, upon restoration, this image should persist as the final state.
+4. Notice the request numbers piling up. You can check the `helperfiles/saved_images` folder, containing the three files (named `image_CheckpointAR0.jpg` etc.). 
+5. Once request #399 is completed, notice the log "Checkpoint created" on the server terminal. Keep note of the final images populated in the `helperfiles/saved_images` folder, they all should be identical. This is the checkpoint state and since there are no more requests, upon restoration, this image should persist as the final state.
 6. Delete the file `image_CheckpointAR2.jpg` and restart the server `CheckpointAR2`. Notice that the file re-emerges with the same image as before (you can also delete all the files and restart all the servers). Notice that there is no re-running of requests from Gigapaxos and the saved checkpoint state is used to restore the state.
