@@ -5,7 +5,7 @@ Since there can be many different ways to store state in such a `Replicable` app
 2. State stored in file system
 3. State stored in a database (like sqlite3, Cassandra, PostgreSQL, Redis etc.)
 
-Before proceeding further, let's understand the utility we are trying to build through these stateful applications. The client `StringAppenderAppClient` ([StringAppenderAppClient.java](../../blob/3f0eacce573c55f97ad714cb559adaf2dd068197/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderAppClient.java)) can be found in the directory `src/edu/umass/cs/gigapaxos/examples/checkpointrestore` and it sends a string in its request which it expects to get appended to an existing state i.e. "the text typed". Similar to keyboard typing, it sends the characters individually, but bigger strings can also be sent in its requests. The JSON format of these requests is as follows:
+Before proceeding further, let's understand the utility we are trying to build through these stateful applications. The client `StringAppenderAppClient` ([StringAppenderAppClient.java](../blob/3f0eacce573c55f97ad714cb559adaf2dd068197/src/edu/umass/cs/gigapaxos/examples/checkpointrestore/StringAppenderAppClient.java)) can be found in the directory `src/edu/umass/cs/gigapaxos/examples/checkpointrestore` and it sends a string in its request which it expects to get appended to an existing state i.e. "the text typed". Similar to keyboard typing, it sends the characters individually, but bigger strings can also be sent in its requests. The JSON format of these requests is as follows:
 ```
 {
    "type": "type|backspace|newline|cleartext",
