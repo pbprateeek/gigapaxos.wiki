@@ -136,7 +136,7 @@ Please note that the case of an empty saved state is taken care of as well. Foll
 ```
 bin/gpServer.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties clear all
 ```
-2. Comment Line 1 in `checkpointrestore.properties` and uncomment Line 2 to enable `StringAppenderFileSystemStateApp` as the application for replica servers.
+2. Comment Lines #1-5 in `checkpointrestore.properties` and uncomment Line #2 to enable `StringAppenderFileSystemStateApp` as the application for replica servers.
 3. Run the servers and then run the client `StringAppenderAppClient` (undo the changes made in Part 1). Three files are created in the directory `helperfiles/current_state` namely `CheckpointAR0.txt`, `CheckpointAR1.txt` and `CheckpointAR2.txt`. Verify that all of them contain the same text.
 4. Repeat Step 3 in Part 1 i.e. restart `CheckpointAR2`. Quickly open `CheckpointAR2.txt` and the partial text can be seen, saved at checkpoint i.e. up to request #400. Upon refreshing the file, the remaining text is populated as well, matching with the other two files
 
@@ -198,7 +198,7 @@ Restoring also happens similarly, as the `JSONObject` is deciphered from the `st
 ```
 
 1. Ensure that PostgreSQL is up and running. [Here](https://reverie.cs.umass.edu/courses/645/s2024/Installation.html) is a guide to setup Postgres in your local machine.
-2. Comment Line #1 and #2 in [checkpointrestore.properties](../blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties), uncomment Line #3 to ensure `StringAppenderDBStateApp` is used for running the servers.
+2. Comment Lines #1-5 in [checkpointrestore.properties](../blob/2c87a3792395d29dcf66f7be42d6ac5b9c0c6f48/conf/examples/checkpointrestore.properties), uncomment Line #3 to ensure `StringAppenderDBStateApp` is used for running the servers.
 3. Repeat Step 1 and 3 from Part 2. Once the servers are up, verify that there are three tables in postgres (using `psql` CLI), namely `text_checkpointar0`, `text_checkpointar1`, `text_checkpointar2`. You can use the following command:
 ```
 select * from information_schema.tables;
@@ -244,7 +244,7 @@ The `new String(<byte_arr>, StandardCharsets.ISO_8859_1)` returns the encoded st
 
 To see this in action, perform the following steps:
 1. Make sure to stop all servers and clear the existing state using the `stop all` and `clear all` commands.
-2. Comment lines 1-3 and uncomment line 4 in `checkpoint.properties` to enable `ImageSaverApp` as the server application. Start the servers using the `start all`
+2. Comment lines #1-5 and uncomment line #4 in `checkpoint.properties` to enable `ImageSaverApp` as the server application. Start the servers using the `start all`
 3. Once the servers are up, run the client using the command below:
 ```
 bin/gpClient.sh -DgigapaxosConfig=conf/examples/checkpointrestore.properties edu.umass.cs.gigapaxos.examples.checkpointrestore.ImageSaverAppClient
