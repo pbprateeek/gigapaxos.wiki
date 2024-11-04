@@ -93,6 +93,8 @@ ssh-keygen -t rsa -b 4096 -C "your_email@example.com"
 Private key: C:\Users\YourUsername\.ssh\id_rsa
 Public key: C:\Users\YourUsername\.ssh\id_rsa.pub
 ```
+If you had to generate the keypair in one of the remote instances, try to download the Private Key or just copy its contents into a local file (Create a new file in Notepad, paste the contents, save it and note down its location)
+
 7. Update `SSH_KEY` in `gpEnv.cmd` with the private key's location:
 ```
 set "SSH_KEY=C:\Users\YourUsername\.ssh\id_rsa"
