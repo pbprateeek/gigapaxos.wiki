@@ -3,9 +3,9 @@ Here, we learn how to use Gigapaxos if you have a windows machine. We will take 
 ## (Prerequisite) Install Ant on Windows
 
 Before proceeding with anything, make sure that your Windows machine has `ant` installed. Here are some quick steps to install `ant`:
-1. Download the latest version of `ant` (zip file) from ([this page](https://ant.apache.org/bindownload.cgi))
+1. Download the latest version of `ant` (zip file) from [this page](https://ant.apache.org/bindownload.cgi)
 2. Extract the contents of the zipped file `apache-ant-1.10.15` directly into C drive
-3. Open command prompt and set a new environment variable `ANT_HOME` with value `C:\apache-ant-1.10.15\bin\`
+3. Open command prompt and set a new environment variable `ANT_HOME` with value `C:\apache-ant-1.10.15\`
 ```
 set "ANT_HOME=C:\apache-ant-1.10.15\"
 ```
@@ -66,7 +66,7 @@ While running Gigapaxos locally on a Windows machine is straightforward, there a
 USERNAME=ec2-user
 
 # format: active.<active_server_name>=host:port
-active.AdderAR0=54.234.192.2:6000
+active.AdderAR0=54.234.192.2:6000         #example IP addresses for each server
 active.AdderAR1=44.202.47.182:6001
 active.AdderAR2=54.174.44.160:6002
 
@@ -75,13 +75,43 @@ reconfigurator.AdderRC0=54.226.2.106:7000
 reconfigurator.AdderRC1=54.146.196.181:7001
 reconfigurator.AdderRC2=52.23.234.4:7002
 ```
-2. In Linux, Gigapaxos uses `rsync` to transfer and sync required files for the remote server. However, `rsync` is not available for Windows, and thus we have to use the available alternative `DeltaCopy`:
-> Download `DeltaCopy.zip` from its ([download page](http://www.aboutmyip.com/AboutMyXApp/DeltaCopyDownloadInstaller.jsp))
-> Create a directory `DeltaCopy` in C: drive and extract the downloaded zip's contents into it
-> Update the following variables in `gpEnv.sh`:
+2. In Linux, Gigapaxos uses `rsync` to transfer and sync required files for the remote server. However, `rsync` is not available for Windows, and thus we have to use the available alternative `DeltaCopy`. Download `DeltaCopy.zip` from its [download page](http://www.aboutmyip.com/AboutMyXApp/DeltaCopyDownloadInstaller.jsp)
+3. Create a directory `DeltaCopy` in C: drive and extract the downloaded zip's contents into it
+4. Update the variables in `SSH_LOC` and `RSYNC_COMMAND` in `gpEnv.cmd`:
 ```
 set "SSH_KEY="
 set "SSH_LOC=C:\DeltaCopy\ssh.exe"
 set "INSTALL_PATH_PREFIX="
 set "RSYNC_COMMAND=C:\DeltaCopy\rsync.exe"
+```
+5. The last step before running `gpServer.cmd` is to create a keypair using which we can connect to the remote instances. For creating a keypair, you would need Powershell (Windows 10 and above) or git bash in your Windows machine. If they are not available, connect to one of the instances using AWS console and use its Linux interface to create the keypair. Run the following command to generate the keypair (press `Enter` twice to skip file location and passphrase):
+```
+ssh-keygen -t rsa -b 4096 -C "your_email@example.com"
+```
+6. This command will generate a public-private keypair stored in the following locations:
+```
+Private key: C:\Users\YourUsername\.ssh\id_rsa
+Public key: C:\Users\YourUsername\.ssh\id_rsa.pub
+```
+7. Update `SSH_KEY` in `gpEnv.cmd` with the private key's location:
+```
+set "SSH_KEY=C:\Users\YourUsername\.ssh\id_rsa"
+```
+8. Copy the content of `id_rsa.pub`, connect to each of the EC2 instances one-by-one and paste it in the .ssh/authorized_keys file:
+```
+# Connect to the AWS console for each of the 6 instances
+# Use vi/nano to edit .ssh/authorized_keys and paste the content of id_rsa.pub
+```
+9. Test the connectivity to the instances manually once for each of the instances:
+```
+ssh -x -o StrictHostKeyChecking=no -i 'C:\Users\YourUsername\.ssh\id_rsa' ec2-user@XX.XXX.XX.X
+``` 
+10. Now that we are all set to connect to these remote machines, we can run the scripts:
+```
+ant jar
+.\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" start all
+```
+Once up, run `gpClient.cmd` in another Command Prompt window:
+```
+.\bin\gpClient.cmd "-DgigapaxosConfig=conf\examples\adder.properties" edu.umass.cs.gigapaxos.examples.adder.StatefulAdderAppClient
 ```
