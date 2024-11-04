@@ -11,7 +11,7 @@ As can be seen, the important difference is that unlike Linux, the optional argu
 .\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" stop all
 .\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" clear all        #To stop and clear the state
 .\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" restart all
-.\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" start AdderAR0
+.\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" start AdderAR0   #Start or stop one particular server
 .\bin\gpServer.cmd "-DgigapaxosConfig=conf\examples\adder.properties" stop AdderAR0
 
 #If using default gigapaxos.properties file
@@ -19,3 +19,10 @@ As can be seen, the important difference is that unlike Linux, the optional argu
 .\bin\gpServer.cmd stop all
 .\bin\gpServer.cmd clear all
 ``` 
+
+Similarly, to run the StatefulAdderAppClient ([StatefulAdderAppClient.java](../blob/3b055bbb219be254fc093a0073588c881a443dd1/src/edu/umass/cs/gigapaxos/examples/adder/StatefulAdderAppClient.java)), run the following command in another Command Prompt window/tab with `gigapaxos` as the base directory:
+```
+.\bin\gpClient.cmd "-DgigapaxosConfig=conf\examples\adder.properties" edu.umass.cs.gigapaxos.examples.adder.StatefulAdderAppClient
+```
+
+Make sure to execute `ant jar` before proceeding with running the client and server.
