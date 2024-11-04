@@ -99,10 +99,10 @@ If you had to generate the keypair in one of the remote instances, try to downlo
 ```
 set "SSH_KEY=C:\Users\YourUsername\.ssh\id_rsa"
 ```
-8. Copy the content of `id_rsa.pub`, connect to each of the EC2 instances one-by-one and paste it in the .ssh/authorized_keys file:
+8. Copy the content of `id_rsa.pub`, connect to each of the EC2 instances one-by-one and paste it in the `.ssh/authorized_keys` file:
 ```
 # Connect to the AWS console for each of the 6 instances
-# Use vi/nano to edit .ssh/authorized_keys and paste the content of id_rsa.pub
+# Use vi/nano with sudo permissions to edit .ssh/authorized_keys and paste the content of id_rsa.pub
 ```
 9. Test the connectivity to the instances manually once for each of the instances:
 ```
