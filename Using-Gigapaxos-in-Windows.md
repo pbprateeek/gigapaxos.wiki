@@ -77,7 +77,7 @@ reconfigurator.AdderRC2=52.23.234.4:7002
 ```
 2. In Linux, Gigapaxos uses `rsync` to transfer and sync required files for the remote server. However, `rsync` is not available for Windows, and thus we have to use the available alternative `DeltaCopy`. Download `DeltaCopy.zip` from its [download page](http://www.aboutmyip.com/AboutMyXApp/DeltaCopyDownloadInstaller.jsp)
 3. Create a directory `DeltaCopy` in C: drive and extract the downloaded zip's contents into it
-4. Update the variables in `SSH_LOC` and `RSYNC_COMMAND` in `gpEnv.cmd`:
+4. Update the variables `SSH_LOC` and `RSYNC_COMMAND` in `gpEnv.cmd`:
 ```
 set "SSH_KEY="
 set "SSH_LOC=C:\DeltaCopy\ssh.exe"
