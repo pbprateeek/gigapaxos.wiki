@@ -1,5 +1,37 @@
 Here, we learn how to use Gigapaxos if you have a windows machine. We will take the StatefulAdderApp ([StatefulAdderApp.java](https://github.com/MobilityFirst/gigapaxos/blob/master/src/edu/umass/cs/gigapaxos/examples/adder/StatefulAdderApp.java)) as an example to understand how to use the gpServer.cmd and gpClient.cmd scripts.
 
+## (Prerequisite) Install Ant on Windows
+
+Before proceeding with anything, make sure that your Windows machine has `ant` installed. Here are some quick steps to install `ant`:
+1. Download the latest version of `ant` (zip file) from ([this page](https://ant.apache.org/bindownload.cgi))
+2. Extract the contents of the zipped file `apache-ant-1.10.15` directly into C drive
+3. Open command prompt and set a new environment variable `ANT_HOME` with value `C:\apache-ant-1.10.15\bin\`
+```
+set "ANT_HOME=C:\apache-ant-1.10.15\"
+```
+4. Check the contents of `JAVA_HOME` and if it is empty, set it as the path to your Java's default JDK directory:
+```
+set "JAVA_HOME=C:\path\to\your\JDK\directory"
+```
+5. Append `ANT_HOME` to your `PATH` variable. Once done, `echo` its value to ensure `ANT_HOME` is appended correctly:
+```
+set "PATH=%PATH%;%ANT_HOME%\bin\"
+echo %PATH%
+```
+6. Check the version of `ant` using the following command:
+```
+ant -version
+```
+7. In case you get the error `File\Java was unexpected at this time`, this might be because of the JDK directory being present inside `Program Files`, which contains a space. To resolve this, create a copy of the JDK directory and place it in C drive (outside Program Files). Set `JAVA_HOME` with the updated path and run again. You should see the correct version now:
+```
+set JAVA_HOME=C:\jdk11.0.8_10
+ant -version
+```
+8. Navigate to the `gigapaxos` directory and run the following command to build this project:
+```
+ant jar
+```
+
 ## Running servers on your local Windows machine
 
 Running Gigapaxos locally on a Windows machine is the same as Linux, apart from a few changes in the command. In order to start the StatefulAdderApp ([StatefulAdderApp.java](../blob/3b055bbb219be254fc093a0073588c881a443dd1/src/edu/umass/cs/gigapaxos/examples/adder/StatefulAdderApp.java)), open Command Prompt, navigate to the `gigapaxos` directory and run the following command:
@@ -25,4 +57,31 @@ Similarly, to run the StatefulAdderAppClient ([StatefulAdderAppClient.java](../b
 .\bin\gpClient.cmd "-DgigapaxosConfig=conf\examples\adder.properties" edu.umass.cs.gigapaxos.examples.adder.StatefulAdderAppClient
 ```
 
-Make sure to execute `ant jar` before proceeding with running the client and server.
+
+## Running remote servers while orchestrating using a Windows machine
+
+While running Gigapaxos locally on a Windows machine is straightforward, there are a few extra steps if you want to deploy servers remotely on cloud (for eg. AWS EC2 instances). For this example, we will assume we have AWS EC2 instances running for each of the 3 Active Replicas and 3 Reconfigurators. 
+1. Update the IP addresses of each instance in the `adder.properties` (no need to change the port numbers). Also, add a new property called `USERNAME` containing the username which will be used to `ssh` to the remote machine (for AWS EC2 instances, the default username is `ec2-user`):
+```
+USERNAME=ec2-user
+
+# format: active.<active_server_name>=host:port
+active.AdderAR0=54.234.192.2:6000
+active.AdderAR1=44.202.47.182:6001
+active.AdderAR2=54.174.44.160:6002
+
+# format: reconfigurator.<active_server_name>=host:port
+reconfigurator.AdderRC0=54.226.2.106:7000
+reconfigurator.AdderRC1=54.146.196.181:7001
+reconfigurator.AdderRC2=52.23.234.4:7002
+```
+2. In Linux, Gigapaxos uses `rsync` to transfer and sync required files for the remote server. However, `rsync` is not available for Windows, and thus we have to use the available alternative `DeltaCopy`:
+> Download `DeltaCopy.zip` from its ([download page](http://www.aboutmyip.com/AboutMyXApp/DeltaCopyDownloadInstaller.jsp))
+> Create a directory `DeltaCopy` in C: drive and extract the downloaded zip's contents into it
+> Update the following variables in `gpEnv.sh`:
+```
+set "SSH_KEY="
+set "SSH_LOC=C:\DeltaCopy\ssh.exe"
+set "INSTALL_PATH_PREFIX="
+set "RSYNC_COMMAND=C:\DeltaCopy\rsync.exe"
+```
