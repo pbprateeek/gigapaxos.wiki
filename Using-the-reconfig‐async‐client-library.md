@@ -1,0 +1,1 @@
+Running an application on Gigapaxos enables us to make it fault tolerant
