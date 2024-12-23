@@ -4,4 +4,4 @@
 
 [Tutorial - Using Gigapaxos in Windows](../wiki/Using-Gigapaxos-in-Windows)
 
-(../wiki/Using-the-reconfig%E2%80%90async%E2%80%90client-library)
+[Using the reconfig‐async‐client library](../wiki/Using-the-reconfig%E2%80%90async%E2%80%90client-library)
