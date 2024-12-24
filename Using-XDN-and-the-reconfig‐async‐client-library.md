@@ -44,5 +44,27 @@ curl -v http://localhost:2302/api/sample_endpoint -H "XDN: service_name"
 In this way, XDN enables an existing backend application (able to expose HTTP APIs) to become fault tolerant and have multiple replicated server instances, all synced up using Gigapaxos. The next step is enabling the frontend framework to use these replicated servers in an intelligent manner, rather than being dependent on one server instance. This is where the reconfig-async-client library comes in.
 
 ## Using reconfig-async-client library
-File location (compatible for Javascript): [reconfig-async-client-javascript-compatible.js](../blob/950514464520078da9fe4ae4f57cdb973b61814f/reconfig-async-client-javascript-compatible.js)
-File location (compatible for React.js): [reconfig-async-client-react-compatible.js](../blob/950514464520078da9fe4ae4f57cdb973b61814f/reconfig-async-client-react-compatible.js)
+Files: [reconfig-async-client-javascript-compatible.js](../blob/950514464520078da9fe4ae4f57cdb973b61814f/reconfig-async-client-javascript-compatible.js) and [reconfig-async-client-react-compatible.js](../blob/950514464520078da9fe4ae4f57cdb973b61814f/reconfig-async-client-react-compatible.js)
+
+The reconfig-async-library is a handy library which can be used in any javascript-based frontend code to enable its interact with the above deployed RSMs via HTTP APIs. It is written in javascript and internally uses the `fetch` library to make HTTP API calls to the backend. There is only one method provided by this library, known as `sendRequest()`.
+
+In order to harness the full functionality of this library, every HTTP call made from the frontend () to the backend application needs to be made now using this method. For instance, if there was a call made using the `fetch` method of javascript:
+```
+fetch("http://localhost:8080/api/sample_endpoint")
+      .then((response) => {
+           if (!response.ok) {
+              window.alert("Failed to fetch data: received invalid response.");
+              return [];
+           }
+           return response.json();
+       })
+      .then((json) => {
+           // action upon successful response
+       })
+      .catch((err) => {
+           window.alert("Failed to fetch data due to the following error: " + err.message);
+      });
+```
+Usually, any function making an HTTP call to the backend is usually a standard library function, being fed the complete HTTP endpoint, request headers, request specifications (like type of request), a JSON body (in case of POST, PUT or DELETE), a function executed following a success response and a function executed following a failure or error. 
+
+The `sendRequest()` also require the same argument s
