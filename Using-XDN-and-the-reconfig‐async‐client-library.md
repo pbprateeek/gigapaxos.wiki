@@ -89,7 +89,7 @@ Repository Link (Backend): [https://github.com/Project-OSRM/osrm-backend](https:
 
 Repository Link (Frontend): [https://github.com/Project-OSRM/osrm-frontend](https://github.com/Project-OSRM/osrm-frontend)
 
-In this example, we will use the project "Open Source Routing Machine" and make it fault tolerant end-to-end, using XDN and the reconfig-async-client. This application provides a user interface similar to google maps but with limited functionality. When a user pin-points two locations on the map, it gives a complete path with driving directions between the two locations.
+In this example, we will use the project "Open Source Routing Machine" and make it fault tolerant end-to-end, using XDN and the `reconfig-async-client` library. This application provides a user interface similar to google maps but with limited functionality. When a user pin-points two locations on the map, it gives a complete path with driving directions between the two locations.
 
 <img align="center" width="720" alt="image" src="https://github.com/user-attachments/assets/057a856b-274f-4660-bbea-bf0be24028de" />
  
@@ -117,7 +117,7 @@ xdn launch osrm_backend --image=ghcr.io/project-osrm/osrm-backend --state=/data/
 (Make sure you run all the commands mentioned prior to `xdn launch` in section "Using XDN", before running the above command)
 
 ### Step 3
-To test whether the application's HTTP API is running on all the three replicas, run the following command:
+To test whether the application's HTTP API is running on all the three replicas, run the following CURL commands:
 ```
 curl "http://127.0.0.1:2300/route/v1/driving/13.388860,52.517037;13.385983,52.496891?steps=true" -H "XDN: osrm_backend"
 curl "http://127.0.0.1:2301/route/v1/driving/13.388860,52.517037;13.385983,52.496891?steps=true" -H "XDN: osrm_backend"
