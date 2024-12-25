@@ -46,11 +46,15 @@ In this way, XDN enables an existing backend application (able to expose HTTP AP
 ## Using reconfig-async-client library
 Files: [reconfig-async-client-javascript-compatible.js](../blob/950514464520078da9fe4ae4f57cdb973b61814f/reconfig-async-client-javascript-compatible.js) and [reconfig-async-client-react-compatible.js](../blob/950514464520078da9fe4ae4f57cdb973b61814f/reconfig-async-client-react-compatible.js)
 
-The reconfig-async-library is a handy library which can be used in any javascript-based frontend code to enable its interact with the above deployed RSMs via HTTP APIs. It is written in javascript and internally uses the `fetch` library to make HTTP API calls to the backend. There is only one method provided by this library, known as `sendRequest()`.
+The reconfig-async-library is a handy library which can be used in any javascript-based frontend code to enable its interaction with the above deployed RSMs via HTTP APIs. It is written in javascript and internally uses the `fetch` library to make HTTP API calls to the backend. There is only one method provided by this library, known as `sendRequest()`.
 
 In order to harness the full functionality of this library, every HTTP call made from the frontend () to the backend application needs to be made now using this method. For instance, if there was a call made using the `fetch` method of javascript:
 ```
-fetch("http://localhost:8080/api/sample_endpoint")
+fetch("http://localhost:8080/api/sample_endpoint", {
+            method: "POST",
+            body: JSON.stringify({key1: "value1", key2:"value2"}),
+            headers: {"Content-type": "application/json; charset=UTF-8"}
+      })
       .then((response) => {
            if (!response.ok) {
               window.alert("Failed to fetch data: received invalid response.");
@@ -60,11 +64,54 @@ fetch("http://localhost:8080/api/sample_endpoint")
        })
       .then((json) => {
            // action upon successful response
-       })
-      .catch((err) => {
-           window.alert("Failed to fetch data due to the following error: " + err.message);
-      });
+       });
 ```
 Usually, any function making an HTTP call to the backend is usually a standard library function, being fed the complete HTTP endpoint, request headers, request specifications (like type of request), a JSON body (in case of POST, PUT or DELETE), a function executed following a success response and a function executed following a failure or error. 
 
-The `sendRequest()` also require the same argument s
+The `sendRequest()` method requires similar arguments - endpoint, request (including specifications like GET, POST etc., headers and body), function for successful response and function for error response. However, instead of providing the URL, it just requires the endpoint. The `sendRequest()` method is capable of deciding which replica server should be called at that instant and thus it only requires the endpoint. However, for the same reason it also needs the reconfigurator's address (IP address + port number). The reconfigurator contains an API to enlist active replicas for the given `service_name`. Therefore, the syntax of an equivalent `sendRequest()` invocation for the above `fetch` call is as follows:
+```
+sendRequest("service_name", "api/sample_endpoint", {
+    method: "POST",
+    body: JSON.stringify({key1: "value1", key2:"value2"}),
+    headers: {"Content-type": "application/json; charset=UTF-8"}
+}, (json) => {
+    // action upon successful response
+}, () => {
+    window.alert("Failed to fetch data: received invalid response.");
+    return [];
+}, ["127.0.0.1:3300"]);
+```
+
+As it can be seen, the `reconfig-async-client` identifies any application using its `service_name` instead of its HTTP URL. The request specifications are the same as before and the library takes care of injecting the "XDN" header (due to which it needs the `service_name`). It requires two callback functions - callback upon success and callback upon error, which should be the same as before. Replace all instances of HTTP API calls in the frontend code for the library to effectively function. 
+
+## Example 1 - OSRM (Open Source Routing Machine)
+Repository Link (Backend): [https://github.com/Project-OSRM/osrm-backend](https://github.com/Project-OSRM/osrm-backend)
+
+Repository Link (Frontend): [https://github.com/Project-OSRM/osrm-frontend](https://github.com/Project-OSRM/osrm-frontend)
+
+In this example, we will use the project "Open Source Routing Machine" and make it fault tolerant end-to-end, using XDN and the reconfig-async-client. This application provides a user interface similar to google maps but with limited functionality. When a user pin-points two locations on the map, it gives a complete path with driving directions between the two locations.
+
+<img align="center" width="720" alt="image" src="https://github.com/user-attachments/assets/057a856b-274f-4660-bbea-bf0be24028de" />
+ 
+### Step 1
+As OSRM provides its backend component's docker image in Docker hub, we can simply use it to deploy the backend application on XDN. However, OSRM requires a few extra steps for its deployment (as given in its documentation). We first need to download a map and store it in a convenient location and do some preprocessing on it
+```
+mkdir map_info                                                         // directory for storing map data
+cd map_info
+wget http://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf //download Berlin's map
+docker run -t -v "/path/to/map_info:/map_data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/berlin-latest.osrm || echo "osrm-partition failed"
+docker run -t -v "/path/to/map_info:/map_data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/berlin-latest.osrm || echo "osrm-customize failed"
+```
+The last two commands partition the map data so that it can be used by the application.
+
+### Step 2
+The docker command given in the OSRM documentation to run the application is as follows:
+```
+docker run -t -i -p 5000:5000 -v "/path/to/map_info/:/map_data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld /data/berlin-latest.osrm
+```
+We can see that this docker command deploys the application on port 5000 and also mounts the directory `map_info` to directory `/map_data` inside the docker container. It also requires running an additional command `osrm-routed --algorithm mld /data/berlin-latest.osrm` (known as entrypoint).
+XDN provides flexibility to incorporate these additional arguments during launch, so that we can deploy OSRM backend with the same behavior in XDN as well. We can add parameters `--port`, `--entrypoint`, `--addMountSrc` and `--addMountTgt` to our existing XDN launch command to facilitate OSRM backend's deployment: 
+```
+xdn launch osrm_backend --image=ghcr.io/project-osrm/osrm-backend --state=/data/ --deterministic=true --port=5000 --entrypoint="osrm-routed --algorithm mld /map_data/berlin-latest.osrm" --addMountSrc="/path/to/map_info" --addMountTgt="/map_data/"
+```
+(Make sure you run all the commands mentioned prior to `xdn launch` in section "Using XDN", before running the above command)
