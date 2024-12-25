@@ -173,5 +173,17 @@ In this way, we need to carefully translate the frontend code and adjust it acco
 
 ### Step 6
 
-Restart the frontend application by killing the existing npm process and running `npm start` again. You should be able to use the browser UI without any issues now.
+Before restarting the application, replace line 48 in `src/leaftlet_options.js` with the following:
+```
+center: L.latLng(52.517037,13.388860),
+```
+This ensures that the center of the loaded map in UI is within the range of our downloaded Berlin map. Restart the frontend application by killing the existing npm process and running `npm start` again. You should be able to use the browser UI without any issues now.
+
+Here is the consolidated set of changes needed, on github:
+[https://github.com/Project-OSRM/osrm-frontend/compare/gh-pages...pbprateeek:osrm-frontend:gh-pages](https://github.com/Project-OSRM/osrm-frontend/compare/gh-pages...pbprateeek:osrm-frontend:gh-pages)
+
+## Example 2 - Real World Demo Application
+Repository Link (Backend): [https://github.com/Project-OSRM/osrm-backend](https://github.com/Project-OSRM/osrm-backend)
+
+Repository Link (Frontend): [https://github.com/Project-OSRM/osrm-frontend](https://github.com/Project-OSRM/osrm-frontend)
 
