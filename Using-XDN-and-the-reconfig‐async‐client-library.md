@@ -115,3 +115,63 @@ XDN provides flexibility to incorporate these additional arguments during launch
 xdn launch osrm_backend --image=ghcr.io/project-osrm/osrm-backend --state=/data/ --deterministic=true --port=5000 --entrypoint="osrm-routed --algorithm mld /map_data/berlin-latest.osrm" --addMountSrc="/path/to/map_info" --addMountTgt="/map_data/"
 ```
 (Make sure you run all the commands mentioned prior to `xdn launch` in section "Using XDN", before running the above command)
+
+### Step 3
+To test whether the application's HTTP API is running on all the three replicas, run the following command:
+```
+curl "http://127.0.0.1:2300/route/v1/driving/13.388860,52.517037;13.385983,52.496891?steps=true" -H "XDN: osrm_backend"
+curl "http://127.0.0.1:2301/route/v1/driving/13.388860,52.517037;13.385983,52.496891?steps=true" -H "XDN: osrm_backend"
+curl "http://127.0.0.1:2302/route/v1/driving/13.388860,52.517037;13.385983,52.496891?steps=true" -H "XDN: osrm_backend"
+``` 
+
+### Step 4
+Now it's time to run the frontend application. Run the following commands to get the frontend application up and running:
+```
+git clone https://github.com/Project-OSRM/osrm-frontend.git
+npm install
+npm start
+```
+Navigate to 127.0.0.1:9966 and you will be able to see a similar screen as shown in the screenshot. Currently, the application is using the remote server `https://router.project-osrm.org/route/v1`, which can be found in the file `src/leaflet_options.js`, Line 57 ([link](https://github.com/Project-OSRM/osrm-frontend/blob/0e6b825c10412e0993e455b4e7cd2e27fc50cd78/src/leaflet_options.js#L57C12-L57C52)). Our goal is to remove the application's dependency on this remote server and use our local replicated servers.
+
+### Step 5
+In any frontend application, the objective is to replace all instances of HTTP calls with `sendRequest()` method calls. Each project's code is different (and sometimes tricky) and every task involving finding such instances is unique on its own. For this code, the API calls are not directly made, but rather OSRM has its own library called `Routing.OSRMv1` (github link: [https://github.com/perliedman/leaflet-routing-machine/blob/master/src/osrm-v1.js](https://github.com/perliedman/leaflet-routing-machine/blob/master/src/osrm-v1.js)). This library object is initialized in `src/index.js`, line 150 ([link](https://github.com/Project-OSRM/osrm-frontend/blob/0e6b825c10412e0993e455b4e7cd2e27fc50cd78/src/index.js#L150)) and fed many parameters, including the `serviceURL` on line 144. Upon looking closely at the `osrm-v1.js` file, it can be observed that it has several methods. The keyword `serviceURL ` is being used in the `buildRouteUrl` method, which in turn is being invoked in the `route` method. The `route` method is responsible for making API calls, as it uses the `corslite` library for performing API operations (github link: [https://github.com/mapbox/corslite/blob/master/corslite.js](https://github.com/mapbox/corslite/blob/master/corslite.js))
+
+We can override the `route()` method within `src/index.js`, replacing the usage of `corslite` library with our `sendRequest()` method from `reconfig-client-async`. Since the frontend code is written fully in javascript, we will use the `reconfig-async-client-javascript-compatible.js` library file which exports the `sendRequest()` method for vanilla javascript usage. 
+
+### Step 6
+Copy the file `reconfig-async-client-javascript-compatible.js` present in this project to the `src` directory in the osrm-frontend project. Import the `sendRequest` method in `src/index.js` after line 15:
+```
+var sendRequest = require('./reconfig-async-client');
+```
+Add the following code fragment after line 171 to override `router` object's `route()` method:
+```
+router.route = function(waypoints, callback, context, options) {
+  // copy lines 57-85 from osrm-v1.js in https://github.com/perliedman/leaflet-routing-machine
+
+  var urlObj = new URL(url);
+  var endpoint = urlObj.pathname + urlObj.search + urlObj.hash;
+
+  sendRequest("osrm_backend", endpoint, {}, (resp) => {
+
+    // copy lines 88-105, except line 93 and 95
+
+    callback.call(context || callback, error);
+ 
+  }, (err) => {
+    
+    var error = {};
+    
+    // copy lines 107-119 
+    
+    callback.call(context || callback, error);
+  }, ["127.0.0.1:3300"], this.options.timeout);
+
+}
+```
+As can be seen, we separated the original code into success callback and error callback, and placed them in their respective places while calling `sendRequest()`. In the original code, lines 88-105 checked for the non-error and non-timeout case, which is the success scenario. Line 93 checks for existing error, which we have to omit for our use case, while line 95 parses response into JSON, which is already being done in the library method, hence omitted. The line `callback.call(context || callback, error)` is common in both methods because in the original code it is kept outside the if-else fragment.
+In this way, we need to carefully translate the frontend code and adjust it according to the `sendRequest()` method. For this example, there was only one single instance of backend API call, but usually there are numerous such instances. 
+
+### Step 6
+
+Restart the frontend application by killing the existing npm process and running `npm start` again. You should be able to use the browser UI without any issues now.
+
