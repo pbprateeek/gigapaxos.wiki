@@ -4,4 +4,4 @@
 
 [Tutorial - Using Gigapaxos in Windows](../wiki/Using-Gigapaxos-in-Windows)
 
-[Tutorial - Using the reconfig‐async‐client library](../wiki/Using-the-reconfig%E2%80%90async%E2%80%90client-library)
+[Tutorial - Using the reconfig‐async‐client library](../wiki/Using-XDN-and-the-reconfig%E2%80%90async%E2%80%90client-library)
