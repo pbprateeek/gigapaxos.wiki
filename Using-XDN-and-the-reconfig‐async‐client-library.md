@@ -323,3 +323,6 @@ In this way, we can take care of some special conditions while modifying the cod
 
 Restart the application by killing the existing process and rerunning the command `npm start`. The application should run successfully without any errors.
 
+Here is the consolidated set of changes, on github: 
+
+[https://github.com/jiheon788/react-query-realworld/compare/master...pbprateeek:react-query-realworld:master](https://github.com/jiheon788/react-query-realworld/compare/master...pbprateeek:react-query-realworld:master)
