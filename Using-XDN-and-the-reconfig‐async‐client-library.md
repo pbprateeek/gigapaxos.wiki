@@ -48,7 +48,7 @@ Files: [reconfig-async-client-javascript-compatible.js](../blob/950514464520078d
 
 The reconfig-async-library is a handy library which can be used in any javascript-based frontend code to enable its interaction with the above deployed RSMs via HTTP APIs. It is written in javascript and internally uses the `fetch` library to make HTTP API calls to the backend. There is only one method provided by this library, known as `sendRequest()`.
 
-In order to harness the full functionality of this library, every HTTP call made from the frontend () to the backend application needs to be made now using this method. For instance, if there was a call made using the `fetch` method of javascript:
+In order to harness the full functionality of this library, every HTTP call made from the frontend to the backend application needs to be made now using this method. For instance, if there was a call made using the `fetch` method of javascript:
 ```
 fetch("http://localhost:8080/api/sample_endpoint", {
             method: "POST",
@@ -171,7 +171,7 @@ router.route = function(waypoints, callback, context, options) {
 As can be seen, we separated the original code into success callback and error callback, and placed them in their respective places while calling `sendRequest()`. In the original code, lines 88-105 checked for the non-error and non-timeout case, which is the success scenario. Line 93 checks for existing error, which we have to omit for our use case, while line 95 parses response into JSON, which is already being done in the library method, hence omitted. The line `callback.call(context || callback, error)` is common in both methods because in the original code it is kept outside the if-else fragment.
 In this way, we need to carefully translate the frontend code and adjust it according to the `sendRequest()` method. For this example, there was only one single instance of backend API call, but usually there are numerous such instances. 
 
-### Step 6
+### Step 7
 
 Before restarting the application, replace line 48 in `src/leaftlet_options.js` with the following:
 ```
@@ -217,14 +217,14 @@ docker build -t realworld-java21-springboot3 .
 There is a pre-built docker image available on Docker Hub as well: [`pbhindwa/realworld-java21-springboot3`](https://hub.docker.com/r/pbhindwa/realworld-java21-springboot3)
 
 ### Step 2
-Running this docker image doesn't require any additional arguments, so we can simply call the `xdn launch` command without any pre-processing or extra configuration. Run all the prerequisite commands like starting the gigapaxos servers, ensuring `xdn` CLI tool is present in `PATH` etc. Finally, run the `xdn launch` command as follows:\
+Running this docker image doesn't require any additional arguments, so we can simply call the `xdn launch` command without any pre-processing or extra configuration. Run all the prerequisite commands like starting the gigapaxos servers, ensuring `xdn` CLI tool is present in `PATH` etc. Finally, run the `xdn launch` command as follows:
 ```
 xdn launch realworld_java21_springboot3 --image=pbhindwa/realworld-java21-springboot3 --state=/app/data --deterministic=true --port=8080
 ``` 
 In case you're using the docker hub image, replace `realworld_java21_springboot3` with `pbhindwa/realworld_java21_springboot3`. 
 
 ### Step 3
-Clone the frontend code and compile the code:
+Clone the frontend code and compile it using `npm`:
 ```
 git clone https://github.com/jiheon788/react-query-realworld
 cd react-query-realworld
@@ -232,11 +232,11 @@ npm install
 ```
 
 ### Step 4
-The key here is to search for API calls within the frontend code. The API calls can be traced down by looking at button actions. For example, the Register button calls the method `onRegister()` upon submitting, and it can be found `SignUpPage.tsx`, line 21. This function in turn calls the `postRegister()` function, which is defined in the file `usersRepository.ts` and it turns out that this function uses the object `apiClient` from the file `apiClient.ts`. This object harnesses the `axios` library which is a lightweight library for making API calls.
-If you check the directory `repositories` where `usersRepository.ts` is present, it contains a total of four such files - `articlesRepository.ts`, `profileRepository.ts`, `tagsRepository.ts`, `usersRepository.ts`, each containing similar methods (utilising `apiClient`) to call each API exposed by backend and used in the UI. The simplest way here is replace each and every usage of apiClient with `sendRequest()` method.
+The key here is to search for API calls within the frontend code. The API calls can be traced down by looking at button actions. For example, the Register button calls the method `onRegister()` upon submitting, and it can be found `SignUpPage.tsx`, line 21 ([link](https://github.com/jiheon788/react-query-realworld/blob/eabb81ae3bd7ffc04b2df23cf1c74e4d5385280b/src/pages/SignUpPage.tsx#L21)). This function in turn calls the `postRegister()` function, which is defined in the file `usersRepository.ts`, line 17 ([link](https://github.com/jiheon788/react-query-realworld/blob/eabb81ae3bd7ffc04b2df23cf1c74e4d5385280b/src/repositories/users/usersRepository.ts#L17)) and it turns out that this function uses the object `apiClient` from the file `apiClient.ts`, line 7 ([link](https://github.com/jiheon788/react-query-realworld/blob/eabb81ae3bd7ffc04b2df23cf1c74e4d5385280b/src/repositories/apiClient.ts#L7)). This object harnesses the `axios` library which is a lightweight library for making API calls.
+If you check the directory `repositories` where `usersRepository.ts` is present, it contains a total of four such files - `articlesRepository.ts`, `profileRepository.ts`, `tagsRepository.ts`, `usersRepository.ts`, each containing similar methods (utilising `apiClient`) to call APIs exposed by backend and used in the UI. The simplest way here is to replace each and every usage of `apiClient` with the `sendRequest()` method.
 
 ### Step 5
-For this case, we have a common service name but multiple instances of API calls, it is a good idea to first create a wrapper function which calls `sendRequest()`, hard-coding values like service-name, reconfigutor address, callback and error functions (since the outputs are exported and used in various places, so there is no common callback function for any of these API calls). 
+For this case, we have a common service name but multiple instances of API calls. It is a good idea to first create a wrapper function which calls `sendRequest()`, hard-coding values like service-name, reconfigutor address, callback and error functions (since the outputs are exported and used in various places, so there is no common callback function for any of these API calls). 
 
 First copy the file `reconfig-async-client-react-compatible.js` present in this project to the `src/repositories` directory in the `react-query-realworld` project and import its `sendRequest` method into `apiClient.ts`:
 ```
@@ -258,7 +258,7 @@ export const sendRequestWithParams = async (endpoint: string, reqSpecs: any) => 
   };
 };
 ```
-As we can see, we only need to provide two arguments to this function - endpoint and request (headers, body, type etc.). Common arguments like service-name, callback functions and reconfigurator address are now hard-coded to avoid repitition. Finally the API response is wrapped within an outer object with a `data` key since `axios` provides the response in this format. 
+As we can see, we only need to provide two arguments to this function - endpoint and request (headers, body, type etc.). Common arguments like service-name, callback functions and reconfigurator address are now hard-coded to avoid repetition. Finally the API response is wrapped within an outer object with a `data` key since `axios` provides the response in this format. 
 
 ### Step 6
 Replace all instances of `apiClient` usage with this wrapper function `sendRequestWithParams`. Here is an example of a modified `postRegister()` function (discussed before) with the original code commented:
@@ -293,7 +293,7 @@ export const postRegister = async ({ username, email, password }: postRegisterPa
   });
 };
 ```
-The only change is how request is constructed (compliant with `fetch` which our library is using). It is also worth noting that once a user logs in or registers, the global variable `token` is updated with the JWT token returned in the API responses. This JWT token is then placed in all other API requests. In order to take care of this scenario, we can create a common method to ensure JWT token is present in these modified requests, if it exists (i.e. if user is logged in). Insert this method in `apiClient.ts`:
+The only change is how request is constructed (compliant with `fetch` which our library is using). It is also worth noting that once a user logs in or registers, the global variable `token` is updated with the JWT token returned in the API responses. This JWT token is then placed in all other API requests. In order to take care of this scenario, we can create a common method to ensure JWT token is present in these modified requests, if it exists (i.e. if user is logged in). Add this method in `apiClient.ts`:
 ```
 export const initReqWithJwtToken = () => {
   const jwtToken: string | null = token.getToken(ACCESS_TOKEN_KEY);
