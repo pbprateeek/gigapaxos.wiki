@@ -215,3 +215,111 @@ Once done, prepare the docker image by running the following command:
 docker build -t realworld-java21-springboot3 .
 ```
 There is a pre-built docker image available on Docker Hub as well: [`pbhindwa/realworld-java21-springboot3`](https://hub.docker.com/r/pbhindwa/realworld-java21-springboot3)
+
+### Step 2
+Running this docker image doesn't require any additional arguments, so we can simply call the `xdn launch` command without any pre-processing or extra configuration. Run all the prerequisite commands like starting the gigapaxos servers, ensuring `xdn` CLI tool is present in `PATH` etc. Finally, run the `xdn launch` command as follows:\
+```
+xdn launch realworld_java21_springboot3 --image=pbhindwa/realworld-java21-springboot3 --state=/app/data --deterministic=true --port=8080
+``` 
+In case you're using the docker hub image, replace `realworld_java21_springboot3` with `pbhindwa/realworld_java21_springboot3`. 
+
+### Step 3
+Clone the frontend code and compile the code:
+```
+git clone https://github.com/jiheon788/react-query-realworld
+cd react-query-realworld
+npm install
+```
+
+### Step 4
+The key here is to search for API calls within the frontend code. The API calls can be traced down by looking at button actions. For example, the Register button calls the method `onRegister()` upon submitting, and it can be found `SignUpPage.tsx`, line 21. This function in turn calls the `postRegister()` function, which is defined in the file `usersRepository.ts` and it turns out that this function uses the object `apiClient` from the file `apiClient.ts`. This object harnesses the `axios` library which is a lightweight library for making API calls.
+If you check the directory `repositories` where `usersRepository.ts` is present, it contains a total of four such files - `articlesRepository.ts`, `profileRepository.ts`, `tagsRepository.ts`, `usersRepository.ts`, each containing similar methods (utilising `apiClient`) to call each API exposed by backend and used in the UI. The simplest way here is replace each and every usage of apiClient with `sendRequest()` method.
+
+### Step 5
+For this case, we have a common service name but multiple instances of API calls, it is a good idea to first create a wrapper function which calls `sendRequest()`, hard-coding values like service-name, reconfigutor address, callback and error functions (since the outputs are exported and used in various places, so there is no common callback function for any of these API calls). 
+
+First copy the file `reconfig-async-client-react-compatible.js` present in this project to the `src/repositories` directory in the `react-query-realworld` project and import its `sendRequest` method into `apiClient.ts`:
+```
+import sendRequest from './reconfig-async-client';
+```
+Now add the wrapper function:
+```
+export const sendRequestWithParams = async (endpoint: string, reqSpecs: any) => {
+  const resp = await sendRequest(
+    'realworld_java21_springboot3',
+    `/api${endpoint}`,
+    { ...reqSpecs },
+    () => {},
+    () => {},
+    ['127.0.0.1:3300'],
+  );
+  return {
+    data: resp,
+  };
+};
+```
+As we can see, we only need to provide two arguments to this function - endpoint and request (headers, body, type etc.). Common arguments like service-name, callback functions and reconfigurator address are now hard-coded to avoid repitition. Finally the API response is wrapped within an outer object with a `data` key since `axios` provides the response in this format. 
+
+### Step 6
+Replace all instances of `apiClient` usage with this wrapper function `sendRequestWithParams`. Here is an example of a modified `postRegister()` function (discussed before) with the original code commented:
+```
+// export const postRegister = async ({ username, email, password }: postRegisterParam) => {
+//   return await apiClient({
+//     method: 'post',
+//     url: `/users`,
+//     data: {
+//       user: {
+//         username,
+//         email,
+//         password,
+//       },
+//     },
+//   });
+// };
+
+export const postRegister = async ({ username, email, password }: postRegisterParam) => {
+  return await sendRequestWithParams('/users', {
+    method: 'POST',
+    body: JSON.stringify({
+      user: {
+        username,
+        email,
+        password,
+      },
+    }),
+    headers: {
+      'Content-type': 'application/json; charset=UTF-8',
+    },
+  });
+};
+```
+The only change is how request is constructed (compliant with `fetch` which our library is using). It is also worth noting that once a user logs in or registers, the global variable `token` is updated with the JWT token returned in the API responses. This JWT token is then placed in all other API requests. In order to take care of this scenario, we can create a common method to ensure JWT token is present in these modified requests, if it exists (i.e. if user is logged in). Insert this method in `apiClient.ts`:
+```
+export const initReqWithJwtToken = () => {
+  const jwtToken: string | null = token.getToken(ACCESS_TOKEN_KEY);
+  return jwtToken == null
+    ? {}
+    : {
+        headers: {
+          Authorization: `Token ${jwtToken}`,
+        },
+      };
+};
+```
+Here is an example of its usage in `deleteArticle` method of `articlesRepository.ts`:
+```
+export const deleteArticle = async ({ slug }: deleteArticleParam) => {
+  const reqSpecs = initReqWithJwtToken();
+  return await sendRequestWithParams(`/articles/${slug}`, {
+    ...reqSpecs,
+    method: 'DELETE',
+  });
+};
+```
+
+In this way, we can take care of some special conditions while modifying the code. Make sure that you replace all the possible instances of `apiClient` throughout the code before restarting the application.
+
+### Step 7
+
+Restart the application by killing the existing process and rerunning the command `npm start`. The application should run successfully without any errors.
+
