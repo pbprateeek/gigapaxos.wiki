@@ -180,10 +180,38 @@ center: L.latLng(52.517037,13.388860),
 This ensures that the center of the loaded map in UI is within the range of our downloaded Berlin map. Restart the frontend application by killing the existing npm process and running `npm start` again. You should be able to use the browser UI without any issues now.
 
 Here is the consolidated set of changes needed, on github:
+
 [https://github.com/Project-OSRM/osrm-frontend/compare/gh-pages...pbprateeek:osrm-frontend:gh-pages](https://github.com/Project-OSRM/osrm-frontend/compare/gh-pages...pbprateeek:osrm-frontend:gh-pages)
 
 ## Example 2 - Real World Demo Application
-Repository Link (Backend): [https://github.com/Project-OSRM/osrm-backend](https://github.com/Project-OSRM/osrm-backend)
+Repository Link (Backend): [https://github.com/1chz/realworld-java21-springboot3](https://github.com/1chz/realworld-java21-springboot3)
 
-Repository Link (Frontend): [https://github.com/Project-OSRM/osrm-frontend](https://github.com/Project-OSRM/osrm-frontend)
+Repository Link (Frontend): [https://github.com/jiheon788/react-query-realworld](https://github.com/jiheon788/react-query-realworld)
 
+In this example, we will use the open-source "RealWorld Demo Application" and make it fault-tolerant using XDN and `reconfig-async-client`. The RealWorld Demo application is an open-source project which provides a rudimentary Medium-like UI. Its frontend code has 61 different implementations (language and framework) and its backend code has 123 implementations (link: [https://codebase.show/projects/realworld](https://codebase.show/projects/realworld)). For this example, we are using the [React + TanStack Query + Axios](https://github.com/jiheon788/react-query-realworld) implementation for frontend and [Spring Boot 3 + Java 21](https://github.com/1chz/realworld-java21-springboot3) implementation for backend. 
+<img width="720" alt="image" src="https://github.com/user-attachments/assets/69e3b119-a129-4607-8a0e-eff86ab98ba1" />
+
+### Step 1
+Since RealWorld doesn't offer any docker image, we have to build the docker image ourselves to facilitate the XDN deployment. To create a docker image, we need to create a `Dockerfile` for the application and run it. Since the documentation mentions gradle to run the application, we need to mimic the steps within our Dockerfile.
+```
+git clone https://github.com/1chz/realworld-java21-springboot3.git
+cd realworld-java21-springboot3
+```
+Create the following Dockerfile while being in the current directory:
+```
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /app
+COPY . .
+RUN chmod +x ./gradlew
+RUN ./gradlew build --no-daemon --stacktrace
+FROM eclipse-temurin:21-jdk
+WORKDIR /app
+COPY --from=build /app .
+EXPOSE 8080
+CMD ["./gradlew", ":bootstrap:bootRun", "--no-daemon"]
+```
+Once done, prepare the docker image by running the following command:
+```
+docker build -t realworld-java21-springboot3 .
+```
+There is a pre-built docker image available on Docker Hub as well: [`pbhindwa/realworld-java21-springboot3`](https://hub.docker.com/r/pbhindwa/realworld-java21-springboot3)
